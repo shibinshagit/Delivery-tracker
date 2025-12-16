@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Motovlub | Order Tracking</title>
+  <style>
+    :root {
+      --primary: #0f172a;
+      --accent: #f97316;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --muted: #64748b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--primary);
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 40px auto;
+      padding: 20px;
+    }
+
+    .brand {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 28px;
+      letter-spacing: 0.5px;
+    }
+
+    .brand span {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .awb {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .status {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .timeline {
+      margin-top: 24px;
+      position: relative;
+      padding-left: 28px;
+    }
+
+    .timeline::before {
+      content: '';
+      position: absolute;
+      left: 8px;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #e2e8f0;
+    }
+
+    .event {
+      position: relative;
+      margin-bottom: 20px;
+    }
+
+    .event::before {
+      content: '';
+      position: absolute;
+      left: -28px;
+      top: 4px;
+      width: 14px;
+      height: 14px;
+      background: var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 0 4px #ffedd5;
+    }
+
+    .event-time {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .event-status {
+      font-weight: 600;
+    }
+
+    .event-route {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .error {
+      text-align: center;
+      color: crimson;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div class="brand">
+      <h1>Motovlub <span>Kottakkal</span></h1>
+      <div class="awb" id="awbText"></div>
+    </div>
+
+    <div class="card" id="card">
+      <div class="header">
+        <div class="status" id="currentStatus">Loading tracking details…</div>
+      </div>
+      <div class="timeline" id="timeline"></div>
+    </div>
+
+    <div class="footer">Powered by Motovlub • Live courier tracking</div>
+  </div>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const awb = params.get('awb');
+
+  const awbText = document.getElementById('awbText');
+  const timeline = document.getElementById('timeline');
+  const currentStatus = document.getElementById('currentStatus');
+  const card = document.getElementById('card');
+
+  if (!awb) {
+    card.innerHTML = '<div class="error">Tracking ID missing</div>';
+  } else {
+    awbText.textContent = 'Tracking ID: ' + awb;
+
+    fetch(`https://erp.gokulamspeedandsafe.com/online/getconsignmentstatus?consignmentno=${awb}`)
+      .then(res => res.text())
+      .then(xmlText => {
+        const parser = new DOMParser();
+        const xml = parser.parseFromString(xmlText, 'text/xml');
+        const items = Array.from(xml.querySelectorAll('data'));
+
+        if (!items.length) {
+          currentStatus.textContent = 'No tracking data found';
+          return;
+        }
+
+        timeline.innerHTML = '';
+
+        items.forEach((item, index) => {
+          const status = item.querySelector('status')?.textContent || '';
+          const source = item.querySelector('source')?.textContent || '';
+          const dest = item.querySelector('dest')?.textContent || '';
+          const time = item.querySelector('processdate')?.textContent || '';
+
+          if (index === 0) {
+            currentStatus.textContent = status.trim() || 'In Transit';
+          }
+
+          const div = document.createElement('div');
+          div.className = 'event';
+          div.innerHTML = `
+            <div class="event-time">${new Date(time).toLocaleString()}</div>
+            <div class="event-status">${status.trim()}</div>
+            <div class="event-route">${source} → ${dest}</div>
+          `;
+          timeline.appendChild(div);
+        });
+      })
+      .catch(() => {
+        card.innerHTML = '<div class="error">Unable to load tracking details</div>';
+      });
+  }
+</script>
+</body>
+</html>
